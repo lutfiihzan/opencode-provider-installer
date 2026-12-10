@@ -17,6 +17,12 @@ from urllib import error as urlerror
 from urllib import parse as urlparse
 from urllib import request as urlrequest
 
+# Saat dibangun tanpa console (--noconsole), stdout/stderr tidak tersedia.
+if sys.stdout is None:
+    sys.stdout = open(os.devnull, "w", encoding="utf-8")
+if sys.stderr is None:
+    sys.stderr = open(os.devnull, "w", encoding="utf-8")
+
 if getattr(sys, "frozen", False) and hasattr(sys, "_MEIPASS"):
     HERE = sys._MEIPASS  # folder sementara PyInstaller saat dijalankan sebagai .exe
 else:
@@ -284,6 +290,30 @@ def install_provider(config_path, pid, pname, host, key, models):
         return {"ok": False, "message": "Gagal membaca config: %s" % exc}
 
     providers = cfg.setdefault("provider", {})
+    entry = providers.get(pid)
+    already = isinstance(entry, dict)
+    old_models = set(entry.get("models", {})) if already else set()
+    old_options = entry.get("options", {}) if already else {}
+    same_endpoint = old_options.get("baseURL") == host and old_options.get("apiKey") == key
+    name_changed = bool(already and pname and entry.get("name") != pname)
+    new_models = [model for model in models if model not in old_models]
+
+    disabled = cfg.get("disabled_providers")
+    reenabled = isinstance(disabled, list) and pid in disabled
+
+    if already and not new_models and same_endpoint and not name_changed and not reenabled:
+        return {
+            "ok": True,
+            "status": "already",
+            "message": "Provider '%s' sudah terpasang dengan konfigurasi yang sama." % pid,
+            "provider": pid,
+            "provider_name": entry.get("name") or pid,
+            "models": list(entry.get("models", {})),
+            "added": [],
+            "path": path,
+            "backup": None,
+        }
+
     entry = providers.setdefault(pid, {})
     entry["npm"] = "@ai-sdk/openai-compatible"
     entry["name"] = pname or entry.get("name") or pid
@@ -291,17 +321,10 @@ def install_provider(config_path, pid, pname, host, key, models):
     options["baseURL"] = host
     options["apiKey"] = key
     model_map = entry.setdefault("models", {})
-    added = []
     for model in models:
-        if model not in model_map:
-            added.append(model)
         model_map.setdefault(model, {"name": model})
-
-    reenabled = False
-    disabled = cfg.get("disabled_providers")
-    if isinstance(disabled, list) and pid in disabled:
+    if reenabled:
         disabled.remove(pid)
-        reenabled = True
 
     backup = path + ".bak-" + datetime.now().strftime("%Y%m%d-%H%M%S")
     shutil.copy2(path, backup)
@@ -311,16 +334,29 @@ def install_provider(config_path, pid, pname, host, key, models):
         fh.write("\n")
     os.replace(tmp, path)
 
-    message = "Provider '%s' berhasil dipasang dan bisa Anda gunakan." % pid
-    if reenabled:
-        message += " Provider juga diaktifkan kembali dari disabled_providers."
+    if not already:
+        status = "installed"
+        message = "Provider '%s' berhasil dipasang dan bisa Anda gunakan." % pid
+    else:
+        status = "updated"
+        changes = []
+        if new_models:
+            changes.append("%d model baru" % len(new_models))
+        if not same_endpoint:
+            changes.append("endpoint/key diperbarui")
+        if name_changed:
+            changes.append("nama diperbarui")
+        if reenabled:
+            changes.append("diaktifkan kembali")
+        message = "Provider '%s' sudah ada dan diperbarui (%s)." % (pid, ", ".join(changes))
     return {
         "ok": True,
+        "status": status,
         "message": message,
         "provider": pid,
         "provider_name": entry.get("name") or pid,
-        "models": models,
-        "added": added,
+        "models": list(entry.get("models", {})),
+        "added": new_models,
         "path": path,
         "backup": backup,
     }

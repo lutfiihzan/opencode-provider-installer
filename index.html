@@ -462,11 +462,21 @@ $("btnInstall").addEventListener("click", async () => {
   $("installPanel").hidden = false;
   if (r.ok) {
     const modelItems = (r.models || []).map((m) => `<li><code>${escapeHtml(r.provider)}/${escapeHtml(m)}</code></li>`).join("");
-    $("installResult").innerHTML = `
-      <div class="ok-text">Provider <b>${escapeHtml(r.provider_name || r.provider)}</b> (<code>${escapeHtml(r.provider)}</code>) bisa Anda gunakan.</div>
-      <div style="margin-top:8px">Pilih model di <code>/models</code>:</div>
-      <ul style="margin:6px 0 0 18px">${modelItems}</ul>
-      <div class="muted" style="margin-top:10px">Config: <code>${escapeHtml(r.path)}</code><br>Backup: <code>${escapeHtml(r.backup)}</code><br>Config OpenCode reload otomatis - tidak perlu restart.</div>`;
+    const backupLine = r.backup ? `<br>Backup: <code>${escapeHtml(r.backup)}</code>` : "";
+    let headline;
+    let list = "";
+    if (r.status === "already") {
+      headline = `<div class="muted">Provider <b>${escapeHtml(r.provider_name || r.provider)}</b> (<code>${escapeHtml(r.provider)}</code>) sudah terpasang &mdash; tidak ada perubahan.</div>`;
+    } else if (r.status === "updated") {
+      headline = `<div style="color:#7aa7ff">Provider <b>${escapeHtml(r.provider_name || r.provider)}</b> (<code>${escapeHtml(r.provider)}</code>) diperbarui.</div>
+                  <div class="muted" style="margin-top:4px">${escapeHtml(r.message)}</div>`;
+      list = `<div style="margin-top:8px">Pilih model di <code>/models</code>:</div><ul style="margin:6px 0 0 18px">${modelItems}</ul>`;
+    } else {
+      headline = `<div class="ok-text">Provider <b>${escapeHtml(r.provider_name || r.provider)}</b> (<code>${escapeHtml(r.provider)}</code>) bisa Anda gunakan.</div>`;
+      list = `<div style="margin-top:8px">Pilih model di <code>/models</code>:</div><ul style="margin:6px 0 0 18px">${modelItems}</ul>`;
+    }
+    $("installResult").innerHTML = `${headline}${list}
+      <div class="muted" style="margin-top:10px">Config: <code>${escapeHtml(r.path)}</code>${backupLine}<br>Config OpenCode reload otomatis - tidak perlu restart.</div>`;
   } else {
     $("installResult").innerHTML = `<div class="bad-text">${escapeHtml(r.message)}</div>`;
   }

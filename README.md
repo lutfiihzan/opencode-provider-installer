@@ -31,6 +31,8 @@ Tersedia sebagai **Windows EXE** (tanpa perlu Python) di halaman
 - **Install**: menulis provider ke `opencode.json` (backup otomatis `.bak-<waktu>`,
   provider yang sudah ada di `disabled_providers` diaktifkan kembali), lalu menampilkan
   provider dan daftar model yang siap dipilih.
+  Respons dibedakan: **baru dipasang**, **diperbarui** (model/endpoint/nama beda), atau
+  **sudah terpasang** (konfigurasi sama, tidak ada perubahan dan tidak ada backup baru).
 - **Satu instance saja**: kalau sudah ada instance berjalan, instance baru langsung
   membuka UI yang ada dan keluar (dijaga lewat lock file).
 - **System tray** (Windows): menu **Buka UI** / **Keluar**. Di EXE aktif otomatis.
