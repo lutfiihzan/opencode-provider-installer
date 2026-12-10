@@ -463,6 +463,16 @@ class Handler(BaseHTTPRequestHandler):
 
 
 LOCK_PATH = os.path.join(tempfile.gettempdir(), "opencode-provider-installer.lock")
+PORT_PATH = os.path.join(tempfile.gettempdir(), "opencode-provider-installer.port")
+LOG_PATH = os.path.join(tempfile.gettempdir(), "opencode-provider-installer.log")
+
+
+def log(message):
+    try:
+        with open(LOG_PATH, "a", encoding="utf-8") as fh:
+            fh.write("[%s] %s\n" % (datetime.now().strftime("%Y-%m-%d %H:%M:%S"), message))
+    except OSError:
+        pass
 
 
 class InstanceLock:
@@ -493,7 +503,7 @@ class InstanceLock:
         deadline = time.time() + seconds
         while time.time() < deadline:
             try:
-                with open(LOCK_PATH, encoding="utf-8") as fh:
+                with open(PORT_PATH, encoding="utf-8") as fh:
                     data = fh.read().strip()
                 if data:
                     return int(data)
@@ -503,26 +513,28 @@ class InstanceLock:
         return None
 
     def write_port(self, port):
-        if not self.fh:
-            return
-        self.fh.seek(0)
-        self.fh.truncate()
-        self.fh.write(str(port))
-        self.fh.flush()
+        try:
+            with open(PORT_PATH, "w", encoding="utf-8") as fh:
+                fh.write(str(port))
+        except OSError:
+            pass
 
     def release(self):
-        if self.fh:
-            try:
-                self.fh.seek(0)
-                self.fh.truncate()
-                if os.name == "nt":
-                    import msvcrt
-                    self.fh.seek(1024)
-                    msvcrt.locking(self.fh.fileno(), msvcrt.LK_UNLCK, 1)
-            except OSError:
-                pass
-            self.fh.close()
-            self.fh = None
+        if not self.fh:
+            return
+        try:
+            if os.name == "nt":
+                import msvcrt
+                self.fh.seek(1024)
+                msvcrt.locking(self.fh.fileno(), msvcrt.LK_UNLCK, 1)
+        except OSError:
+            pass
+        self.fh.close()
+        self.fh = None
+        try:
+            os.remove(PORT_PATH)
+        except OSError:
+            pass
 
 
 def open_app_window(url):
@@ -585,7 +597,16 @@ def run_tray(url):
             pystray.MenuItem("Keluar", lambda icon, item: icon.stop()),
         ),
     )
-    icon.run()
+
+    def setup(icon):
+        icon.visible = True
+        log("tray icon tampil di %s" % url)
+        try:
+            icon.notify("Berjalan di system tray. Klik ikon untuk membuka UI.", "OpenCode Provider Installer")
+        except Exception:
+            pass
+
+    icon.run(setup)
     return True
 
 
@@ -610,6 +631,7 @@ def main():
         existing = lock.wait_port()
         if existing:
             url = "http://127.0.0.1:%d/" % existing
+            log("instance sudah berjalan di %s" % url)
             print("Instance sudah berjalan di %s - membuka UI yang ada." % url)
             if args.native and run_native_window(url):
                 pass
@@ -617,6 +639,7 @@ def main():
                 if not (args.app and open_app_window(url)):
                     webbrowser.open(url)
         else:
+            log("instance lain berjalan, port belum diketahui")
             print("Instance lain sedang berjalan - tidak memulai server baru.")
         return
 
@@ -635,6 +658,7 @@ def main():
     lock.write_port(port)
     httpd.default_config = config_path
     url = "http://127.0.0.1:%d/" % port
+    log("server berjalan di %s (config: %s)" % (url, config_path))
     print("OpenCode Provider Installer: %s" % url)
     print("Config tujuan: %s" % config_path)
 
@@ -696,4 +720,12 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    log("mulai: %s" % " ".join(sys.argv))
+    try:
+        main()
+    except Exception:
+        import traceback
+        log("FATAL\n" + traceback.format_exc())
+        raise
+    finally:
+        log("selesai")
