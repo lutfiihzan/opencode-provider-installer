@@ -28,7 +28,8 @@ Tersedia sebagai **Windows EXE** (tanpa perlu Python) di halaman
     kepanjangan, tambah `/v1` bila path kosong, buang trailing slash;
   - key: buang prefix `Bearer `, `Authorization:`, kutip, dan `api_key=`;
   - model: pecah koma/spasi/baris baru, buang duplikat dan yang kosong.
-- **Install**: menulis provider ke `opencode.json` (backup otomatis `.bak-<waktu>`,
+- **Install**: menulis provider ke `opencode.json` (jika config belum ada, dibuat
+  otomatis; backup otomatis `.bak-<waktu>`,
   provider yang sudah ada di `disabled_providers` diaktifkan kembali), lalu menampilkan
   provider dan daftar model yang siap dipilih.
   Respons dibedakan: **baru dipasang**, **diperbarui** (model/endpoint/nama beda), atau

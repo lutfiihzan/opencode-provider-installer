@@ -261,6 +261,8 @@ def check_model(host, key, model, known=None):
         result["status"] = "auth"
     elif "not a chat model" in low:
         result["status"] = "not_chat"
+    elif resp["http"] == 402 or "balance" in low or "insufficient_quota" in low or "quota" in low or "exhausted" in low:
+        result["status"] = "no_balance"
     elif resp["http"] == 429 or "rate limit" in low:
         result["status"] = "rate_limit"
     result["message"] = message
@@ -275,8 +277,16 @@ def install_provider(config_path, pid, pname, host, key, models):
     path = os.path.expanduser(config_path or DEFAULT_CONFIG)
     if not pid or not host or not key or not models:
         return {"ok": False, "message": "Provider ID, host, API key, dan minimal satu model harus diisi."}
+    created = False
     if not os.path.exists(path):
-        return {"ok": False, "message": "Config tidak ditemukan: " + path}
+        try:
+            os.makedirs(os.path.dirname(os.path.abspath(path)), exist_ok=True)
+            with open(path, "w", encoding="utf-8") as fh:
+                json.dump({"$schema": "https://opencode.ai/config.json"}, fh, indent=2)
+                fh.write("\n")
+            created = True
+        except OSError as exc:
+            return {"ok": False, "message": "Config tidak ditemukan dan gagal dibuat: %s" % exc}
     try:
         with open(path, encoding="utf-8-sig") as fh:  # toleran terhadap BOM dari Notepad
             raw = fh.read()
@@ -326,8 +336,10 @@ def install_provider(config_path, pid, pname, host, key, models):
     if reenabled:
         disabled.remove(pid)
 
-    backup = path + ".bak-" + datetime.now().strftime("%Y%m%d-%H%M%S")
-    shutil.copy2(path, backup)
+    backup = None
+    if not created:
+        backup = path + ".bak-" + datetime.now().strftime("%Y%m%d-%H%M%S")
+        shutil.copy2(path, backup)
     tmp = path + ".tmp"
     with open(tmp, "w", encoding="utf-8", newline="\n") as fh:
         json.dump(cfg, fh, indent=2, ensure_ascii=False)
@@ -337,6 +349,8 @@ def install_provider(config_path, pid, pname, host, key, models):
     if not already:
         status = "installed"
         message = "Provider '%s' berhasil dipasang dan bisa Anda gunakan." % pid
+        if created:
+            message = "Config baru dibuat di %s. %s" % (path, message)
     else:
         status = "updated"
         changes = []
@@ -357,6 +371,7 @@ def install_provider(config_path, pid, pname, host, key, models):
         "provider_name": entry.get("name") or pid,
         "models": list(entry.get("models", {})),
         "added": new_models,
+        "created": created,
         "path": path,
         "backup": backup,
     }
