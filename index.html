@@ -1,0 +1,476 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>OpenCode Provider Installer</title>
+<style>
+  :root {
+    color-scheme: dark;
+    --bg: #0b0d12;
+    --panel: rgba(255, 255, 255, 0.025);
+    --panel-solid: #12151c;
+    --line: rgba(255, 255, 255, 0.08);
+    --line-strong: rgba(255, 255, 255, 0.14);
+    --text: #e8ebf2;
+    --muted: #8b93a5;
+    --accent: #4f8cff;
+    --accent-2: #8a5cff;
+    --ok: #34d399;
+    --bad: #ff6b6b;
+    --warn: #f5a623;
+  }
+  * { box-sizing: border-box; }
+  html { scrollbar-color: #2a3040 var(--bg); }
+  body {
+    margin: 0;
+    min-height: 100vh;
+    background:
+      radial-gradient(900px 500px at 15% -10%, rgba(79, 140, 255, 0.10), transparent 60%),
+      radial-gradient(800px 500px at 95% 0%, rgba(138, 92, 255, 0.08), transparent 55%),
+      var(--bg);
+    color: var(--text);
+    font: 14px/1.55 ui-sans-serif, system-ui, "Segoe UI", sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+  main { max-width: 920px; margin: 0 auto; padding: 40px 20px 80px; }
+
+  header { display: flex; align-items: center; gap: 16px; margin-bottom: 6px; }
+  .logo {
+    width: 52px; height: 52px; flex: 0 0 auto;
+    display: grid; place-items: center;
+    border-radius: 14px;
+    background: linear-gradient(180deg, rgba(255,255,255,0.06), rgba(255,255,255,0.015));
+    border: 1px solid var(--line-strong);
+    box-shadow: 0 8px 30px rgba(79, 140, 255, 0.18), inset 0 1px 0 rgba(255,255,255,0.06);
+  }
+  .logo svg { width: 26px; height: 32px; display: block; }
+  .logo .frame { fill: var(--text); }
+  .logo .inner { fill: var(--accent); }
+  h1 { font-size: 21px; margin: 0; letter-spacing: -0.01em; }
+  h1 span { background: linear-gradient(90deg, #7aa7ff, #b18cff); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  .sub { color: var(--muted); margin: 2px 0 28px 68px; }
+
+  .panel {
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    padding: 20px;
+    margin-bottom: 16px;
+    box-shadow: inset 0 1px 0 rgba(255,255,255,0.03);
+  }
+  .panel h2 {
+    display: flex; align-items: center; gap: 8px;
+    font-size: 12px; text-transform: uppercase; letter-spacing: 0.08em;
+    color: var(--muted); margin: 0 0 4px; font-weight: 600;
+  }
+  .panel h2 .num {
+    width: 18px; height: 18px; border-radius: 6px;
+    display: inline-grid; place-items: center;
+    background: rgba(79, 140, 255, 0.12); color: #7aa7ff; font-size: 11px;
+  }
+
+  .label-row { display: flex; align-items: center; justify-content: space-between; margin: 16px 0 7px; }
+  .label-row label { margin: 0; }
+  label { display: block; font-size: 12px; color: var(--muted); margin: 16px 0 7px; }
+  input, textarea {
+    width: 100%; color: var(--text);
+    background: rgba(0, 0, 0, 0.28);
+    border: 1px solid var(--line); border-radius: 10px;
+    padding: 11px 13px; font: inherit;
+    transition: border-color .15s, box-shadow .15s;
+  }
+  textarea { min-height: 84px; resize: vertical; font-family: ui-monospace, Consolas, monospace; font-size: 13px; }
+  input::placeholder, textarea::placeholder { color: #5b6375; }
+  input:focus, textarea:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px rgba(79, 140, 255, 0.15); }
+  .row { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+  @media (max-width: 640px) { .row { grid-template-columns: 1fr; } .sub { margin-left: 0; } }
+
+  .actions { display: flex; gap: 10px; margin-top: 20px; flex-wrap: wrap; }
+  button {
+    color: #fff; border: 0; border-radius: 10px; padding: 11px 18px;
+    font: inherit; font-weight: 600; cursor: pointer;
+    transition: transform .1s, filter .15s, opacity .15s;
+  }
+  button:active { transform: translateY(1px); }
+  button:disabled { opacity: 0.45; cursor: default; }
+  button.primary { background: linear-gradient(135deg, var(--accent), var(--accent-2)); box-shadow: 0 6px 20px rgba(79, 140, 255, 0.25); }
+  button.primary:hover:not(:disabled) { filter: brightness(1.1); }
+  button.secondary { background: rgba(255,255,255,0.06); border: 1px solid var(--line-strong); }
+  button.secondary:hover:not(:disabled) { background: rgba(255,255,255,0.09); }
+  button.mini {
+    background: transparent; border: 1px solid var(--line); color: var(--muted);
+    padding: 2px 10px; font-size: 11px; font-weight: 600; border-radius: 999px;
+  }
+  button.mini:hover { color: var(--text); border-color: var(--accent); }
+
+  .note { color: var(--warn); font-size: 12px; margin-top: 10px; min-height: 16px; }
+  .ok-text { color: var(--ok); } .bad-text { color: var(--bad); } .muted { color: var(--muted); }
+  code { font-family: ui-monospace, Consolas, monospace; word-break: break-all; font-size: 12.5px; }
+
+  .progress-wrap { margin: 14px 0 4px; }
+  .progress-head { display: flex; justify-content: space-between; font-size: 12px; color: var(--muted); margin-bottom: 7px; }
+  .progress { height: 8px; background: rgba(255,255,255,0.06); border-radius: 999px; overflow: hidden; }
+  .progress-fill {
+    height: 100%; width: 0; border-radius: 999px;
+    background: linear-gradient(90deg, var(--accent), var(--accent-2));
+    transition: width .25s ease;
+  }
+
+  table { width: 100%; border-collapse: collapse; margin-top: 12px; font-size: 13px; }
+  th, td { text-align: left; padding: 9px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { color: var(--muted); font-weight: 500; font-size: 12px; }
+  tbody tr:last-child td { border-bottom: 0; }
+  tbody tr:hover td { background: rgba(255,255,255,0.015); }
+
+  .badge { display: inline-block; padding: 2px 9px; border-radius: 999px; font-size: 11px; font-weight: 700; white-space: nowrap; letter-spacing: 0.02em; }
+  .badge.ok { background: rgba(52, 211, 153, 0.12); color: var(--ok); }
+  .badge.bad { background: rgba(255, 107, 107, 0.12); color: var(--bad); }
+  .badge.warn { background: rgba(245, 166, 35, 0.12); color: var(--warn); }
+  .badge.info { background: rgba(79, 140, 255, 0.14); color: #7aa7ff; }
+
+  details { margin-top: 16px; }
+  summary { cursor: pointer; font-size: 12px; color: var(--muted); user-select: none; }
+  summary:hover { color: var(--text); }
+
+  footer { color: var(--muted); font-size: 12px; margin-top: 32px; text-align: center; }
+  footer code { color: #aab2c5; }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <div class="logo" aria-hidden="true">
+      <svg viewBox="0 0 240 300" xmlns="http://www.w3.org/2000/svg">
+        <path class="frame" d="M180 60H60V240H180V60ZM240 300H0V0H240V300Z"></path>
+        <path class="inner" d="M180 240H60V120H180V240Z"></path>
+      </svg>
+    </div>
+    <h1>OpenCode <span>Provider Installer</span></h1>
+  </header>
+  <p class="sub">Pasang provider OpenAI-compatible ke config OpenCode. Semua proses berjalan lokal di komputer ini.</p>
+
+  <section class="panel">
+    <h2><span class="num">1</span> Input provider</h2>
+
+    <div class="label-row"><label for="host">Host API</label><button class="mini" data-paste="host">Paste</button></div>
+    <input id="host" placeholder="https://api.contoh.com/v1" autocomplete="off" spellcheck="false">
+
+    <div class="label-row"><label for="key">API key</label><button class="mini" data-paste="key">Paste</button></div>
+    <input id="key" type="password" placeholder="sk-..." autocomplete="off" spellcheck="false">
+
+    <div class="label-row"><label for="models">Model (pisahkan dengan koma, spasi, atau baris baru)</label><button class="mini" data-paste="models">Paste</button></div>
+    <textarea id="models" placeholder="model-satu, model-dua model-tiga" spellcheck="false"></textarea>
+
+    <div class="row">
+      <div>
+        <label for="pid">Provider ID <span class="muted">(auto, bisa diedit)</span></label>
+        <input id="pid" placeholder="otomatis dari host" autocomplete="off" spellcheck="false">
+      </div>
+      <div>
+        <label for="pname">Nama provider <span class="muted">(auto, bisa diedit)</span></label>
+        <input id="pname" placeholder="otomatis dari provider ID" autocomplete="off" spellcheck="false">
+      </div>
+    </div>
+
+    <details>
+      <summary>Pengaturan lanjutan</summary>
+      <div class="label-row"><label for="cfg">Path config OpenCode</label><button class="mini" id="btnFindCfg">Cari</button></div>
+      <input id="cfg" list="configOptions" autocomplete="off" spellcheck="false">
+      <datalist id="configOptions"></datalist>
+    </details>
+
+    <div id="cleanNotes" class="note"></div>
+    <div class="actions">
+      <button id="btnCheck" class="secondary">Cek Ulang</button>
+      <button id="btnInstall" class="primary">Install</button>
+    </div>
+  </section>
+
+  <section class="panel" id="hostPanel" hidden>
+    <h2><span class="num">2</span> Status host</h2>
+    <div id="hostResult"></div>
+  </section>
+
+  <section class="panel" id="modelPanel" hidden>
+    <h2><span class="num">3</span> Ketersediaan model</h2>
+    <div class="progress-wrap" id="progressWrap" hidden>
+      <div class="progress-head"><span id="progressLabel">Cek model...</span><span id="progressPct">0%</span></div>
+      <div class="progress"><div class="progress-fill" id="progressFill"></div></div>
+    </div>
+    <table>
+      <thead><tr><th style="width:36%">Model</th><th style="width:17%">Status</th><th>Keterangan</th></tr></thead>
+      <tbody id="modelRows"></tbody>
+    </table>
+  </section>
+
+  <section class="panel" id="installPanel" hidden>
+    <h2><span class="num">4</span> Hasil install</h2>
+    <div id="installResult"></div>
+  </section>
+
+  <footer>Hanya terikat ke <code>127.0.0.1</code> &middot; API key tidak pernah dikirim ke mana pun selain host yang kamu isi.</footer>
+</main>
+
+<script>
+const CONFIG_DEFAULT = __DEFAULT_CONFIG__;
+const $ = (id) => document.getElementById(id);
+$("cfg").value = CONFIG_DEFAULT;
+
+let hostModels = null;
+let modelState = {};
+let pidDirty = false;
+let pnameDirty = false;
+let autoTimer = null;
+let running = false;
+let pendingRun = false;
+let runToken = 0;
+
+const BADGES = {
+  checking:    ["info", "CHECKING..."],
+  ok:          ["ok",   "TERSEDIA"],
+  unavailable: ["bad",  "TIDAK TERSEDIA"],
+  auth:        ["bad",  "KEY SALAH"],
+  not_chat:    ["warn", "BUKAN MODEL CHAT"],
+  rate_limit:  ["warn", "RATE LIMIT"],
+  timeout:     ["warn", "TIMEOUT"],
+  unreachable: ["bad",  "HOST TIDAK TERHUBUNG"],
+  error:       ["bad",  "ERROR"]
+};
+
+async function api(path, payload) {
+  const res = await fetch(path, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload)
+  });
+  return res.json();
+}
+
+function escapeHtml(value) {
+  return String(value ?? "").replace(/[&<>"']/g, (ch) => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;" }[ch]));
+}
+
+function badge(status) {
+  const [cls, label] = BADGES[status] || BADGES.error;
+  return `<span class="badge ${cls}">${label}</span>`;
+}
+
+// ---------------------------------------------------------------- paste
+
+function matchValue(text, names) {
+  for (const name of names) {
+    const m = text.match(new RegExp("^\\s*" + name + "\\s*=\\s*(.+?)\\s*$", "im"));
+    if (m) return m[1].replace(/^["']|["']$/g, "");
+  }
+  return "";
+}
+
+async function pasteInto(fieldId) {
+  let text;
+  try {
+    text = await navigator.clipboard.readText();
+  } catch (e) {
+    $("cleanNotes").textContent = "Browser menolak akses clipboard - klik kolom lalu tekan Ctrl+V.";
+    return;
+  }
+  if (!text) return;
+  const looksLikeConfig = /(api_key|api_host|api_base|base_url|model)\s*=/i.test(text);
+  if (looksLikeConfig) {
+    const host = matchValue(text, ["api_host", "api_base", "base_url", "host"]);
+    const key = matchValue(text, ["api_key"]);
+    const models = matchValue(text, ["models", "model"]);
+    if (host) $("host").value = host;
+    if (key) $("key").value = key;
+    if (models) $("models").value = models;
+    $("cleanNotes").textContent = "Clipboard berisi konfigurasi - semua kolom yang cocok sudah diisi.";
+  } else {
+    $(fieldId).value = text;
+  }
+  $(fieldId).focus();
+  scheduleAuto(200);
+}
+
+document.querySelectorAll("[data-paste]").forEach((btn) => {
+  btn.addEventListener("click", () => pasteInto(btn.dataset.paste));
+});
+
+// ---------------------------------------------------------------- config path
+
+async function loadConfigs(selectFirst) {
+  try {
+    const res = await fetch("/api/configs");
+    const data = await res.json();
+    const list = data.configs || [];
+    $("configOptions").innerHTML = list
+      .map((c) => `<option value="${escapeHtml(c.path)}">${c.jsonc ? "(jsonc)" : ""}</option>`)
+      .join("");
+    if (selectFirst && list.length) $("cfg").value = list[0].path;
+    return list;
+  } catch (e) {
+    return [];
+  }
+}
+$("btnFindCfg").addEventListener("click", () => loadConfigs(true));
+loadConfigs(false);
+
+// ---------------------------------------------------------------- pembersihan
+
+$("pid").addEventListener("input", () => { pidDirty = true; });
+$("pname").addEventListener("input", () => { pnameDirty = true; });
+
+async function cleanInputs(mode) {
+  const r = await api("/api/clean", {
+    host: $("host").value,
+    key: $("key").value,
+    models: $("models").value,
+    provider_id: $("pid").value
+  });
+  if (r.host) $("host").value = r.host;
+  if (r.key) $("key").value = r.key;
+  if (mode === "all" && r.models && r.models.length) $("models").value = r.models.join("\n");
+  if ((!pidDirty || !$("pid").value.trim()) && r.provider_id) $("pid").value = r.provider_id;
+  if ((!pnameDirty || !$("pname").value.trim()) && r.provider_name) $("pname").value = r.provider_name;
+  $("cleanNotes").textContent = (r.notes || []).join(" · ");
+  return r;
+}
+
+// ---------------------------------------------------------------- cek otomatis
+
+function scheduleAuto(delay) {
+  clearTimeout(autoTimer);
+  autoTimer = setTimeout(() => runChecks("auto"), delay == null ? 900 : delay);
+}
+
+["host", "key", "models"].forEach((id) => {
+  $(id).addEventListener("input", () => scheduleAuto());
+});
+
+function renderModels(models) {
+  $("modelRows").innerHTML = models.map((m) => {
+    const st = modelState[m];
+    if (st === "checking") {
+      return `<tr><td><code>${escapeHtml(m)}</code></td><td>${badge("checking")}</td><td class="muted"></td></tr>`;
+    }
+    const notListed = st.in_catalog === false
+      ? `<span class="badge warn" style="margin-right:6px">TIDAK DI DAFTAR SERVER</span>`
+      : "";
+    return `<tr><td><code>${escapeHtml(m)}</code></td><td>${badge(st.status)}</td><td class="muted">${notListed}${escapeHtml(st.message || "")}</td></tr>`;
+  }).join("");
+}
+
+function showProgress(done, total) {
+  const wrap = $("progressWrap");
+  if (!total) { wrap.hidden = true; return; }
+  wrap.hidden = false;
+  const pct = Math.round((done * 100) / total);
+  $("progressFill").style.width = pct + "%";
+  $("progressPct").textContent = pct + "%";
+  $("progressLabel").textContent = `Cek model ${done}/${total}`;
+  if (done === total) setTimeout(() => { if ($("progressPct").textContent === "100%") wrap.hidden = true; }, 1200);
+}
+
+function renderHost(r) {
+  const cls = r.ok ? "ok-text" : "bad-text";
+  let html = `<div class="${cls}"><code>${escapeHtml(r.host)}</code> &rarr; ${r.ok ? "OK" : "GAGAL"}${r.http ? " (HTTP " + r.http + ")" : ""}</div>`;
+  html += `<div class="muted" style="margin-top:4px">${escapeHtml(r.message || "")}</div>`;
+  if (r.models && r.models.length) {
+    html += `<div class="muted" style="margin-top:8px">${r.models.length} model di server: <code>${r.models.map(escapeHtml).join("</code>, <code>")}</code></div>`;
+    html += `<button class="mini" style="margin-top:10px" id="btnUseCatalog">Isi semua ke input model</button>`;
+  }
+  $("hostResult").innerHTML = html;
+  const btn = $("btnUseCatalog");
+  if (btn) {
+    btn.addEventListener("click", () => {
+      $("models").value = r.models.join("\n");
+      scheduleAuto(200);
+    });
+  }
+}
+
+async function runChecks(mode) {
+  if (running) { pendingRun = true; return; }
+  running = true;
+  const token = ++runToken;
+  try {
+    const c = await cleanInputs(mode === "all" ? "all" : "auto");
+    if (!c.host) return;
+
+    $("hostPanel").hidden = false;
+    $("hostResult").innerHTML = '<span class="muted">Menghubungi host...</span>';
+    const h = await api("/api/check-host", { host: c.host, key: c.key });
+    if (token !== runToken) return;
+    hostModels = h.ok ? h.models : null;
+    renderHost(h);
+
+    let models = c.models || [];
+    if (h.ok && !models.length && h.models && h.models.length) {
+      $("models").value = h.models.join("\n");
+      models = h.models;
+    }
+    if (!h.ok || !models.length) {
+      $("progressWrap").hidden = true;
+      return;
+    }
+
+    $("modelPanel").hidden = false;
+    modelState = {};
+    models.forEach((m) => { modelState[m] = "checking"; });
+    renderModels(models);
+    showProgress(0, models.length);
+
+    // Satu per satu: sebagian provider (paket free) membatasi request paralel.
+    for (let i = 0; i < models.length; i++) {
+      if (token !== runToken) return;
+      const r = await api("/api/check-model", { host: c.host, key: c.key, model: models[i], known: hostModels });
+      if (token !== runToken) return;
+      modelState[models[i]] = r;
+      renderModels(models);
+      showProgress(i + 1, models.length);
+    }
+  } finally {
+    running = false;
+    if (pendingRun) { pendingRun = false; scheduleAuto(300); }
+  }
+}
+
+$("btnCheck").addEventListener("click", () => runChecks("all"));
+
+// ---------------------------------------------------------------- install
+
+$("btnInstall").addEventListener("click", async () => {
+  const c = await cleanInputs("all");
+  if (!c.host || !c.key || !c.models.length) {
+    $("cleanNotes").textContent = "Host, API key, dan minimal satu model harus diisi.";
+    return;
+  }
+  const okModels = c.models.filter((m) => modelState[m] && modelState[m].status === "ok");
+  let toInstall = c.models;
+  if (okModels.length) {
+    toInstall = okModels;
+  } else if (!confirm("Belum ada model yang lolos cek ketersediaan. Tetap install semua model?")) {
+    return;
+  }
+  const r = await api("/api/install", {
+    config_path: $("cfg").value,
+    provider_id: $("pid").value,
+    provider_name: $("pname").value,
+    host: c.host,
+    key: c.key,
+    models: toInstall
+  });
+  $("installPanel").hidden = false;
+  if (r.ok) {
+    const modelItems = (r.models || []).map((m) => `<li><code>${escapeHtml(r.provider)}/${escapeHtml(m)}</code></li>`).join("");
+    $("installResult").innerHTML = `
+      <div class="ok-text">Provider <b>${escapeHtml(r.provider_name || r.provider)}</b> (<code>${escapeHtml(r.provider)}</code>) bisa Anda gunakan.</div>
+      <div style="margin-top:8px">Pilih model di <code>/models</code>:</div>
+      <ul style="margin:6px 0 0 18px">${modelItems}</ul>
+      <div class="muted" style="margin-top:10px">Config: <code>${escapeHtml(r.path)}</code><br>Backup: <code>${escapeHtml(r.backup)}</code><br>Config OpenCode reload otomatis - tidak perlu restart.</div>`;
+  } else {
+    $("installResult").innerHTML = `<div class="bad-text">${escapeHtml(r.message)}</div>`;
+  }
+});
+</script>
+</body>
+</html>
