@@ -3,6 +3,9 @@
 UI web lokal untuk memasang provider OpenAI-compatible ke config OpenCode.
 Python murni, tanpa dependency eksternal (stdlib saja).
 
+Tersedia sebagai **Windows EXE** (tanpa perlu Python) di halaman
+[Releases](https://github.com/lutfiihzan/opencode-provider-installer/releases).
+
 ## Fitur
 
 - Input **host API**, **API key**, dan **model** (satu atau banyak, pisah koma/spasi/baris baru).
@@ -13,6 +16,8 @@ Python murni, tanpa dependency eksternal (stdlib saja).
   - Host: memanggil `GET {host}/models` dan menampilkan daftar model server.
   - Model: satu per satu mengirim request chat sungguhan, lalu menandai
     TERSEDIA / TIDAK TERSEDIA / KEY SALAH / BUKAN MODEL CHAT / RATE LIMIT / TIMEOUT.
+  - Model yang tidak ada di daftar `/models` server diberi badge **TIDAK DI DAFTAR SERVER**.
+  - Tombol **Isi semua ke input model** mengisi seluruh daftar model dari server sekaligus.
 - **Provider ID dan nama provider auto-isi** dari host (bisa diedit manual; kosongkan
   kolomnya untuk kembali ke mode otomatis).
 - **Path config auto-search**: lokasi config OpenCode yang ditemukan muncul sebagai
@@ -21,11 +26,12 @@ Python murni, tanpa dependency eksternal (stdlib saja).
   - host: tambah skema bila hilang, buang `/chat/completions` atau `/models` yang
     kepanjangan, tambah `/v1` bila path kosong, buang trailing slash;
   - key: buang prefix `Bearer `, `Authorization:`, kutip, dan `api_key=`;
-  - model: pecah koma/baris baru, buang duplikat dan yang kosong.
+  - model: pecah koma/spasi/baris baru, buang duplikat dan yang kosong.
 - **Install**: menulis provider ke `opencode.json` (backup otomatis `.bak-<waktu>`,
-  provider yang sudah ada di `disabled_providers` diaktifkan kembali).
+  provider yang sudah ada di `disabled_providers` diaktifkan kembali), lalu menampilkan
+  provider dan daftar model yang siap dipilih.
 
-## Jalankan
+## Jalankan dari source
 
 ```bash
 python installer.py
@@ -38,6 +44,19 @@ python installer.py --config "C:\Users\...\opencode.json" --port 8765 --no-brows
 ```
 
 Butuh Python 3.9+. Browser terbuka otomatis ke `http://127.0.0.1:8765/`.
+
+## Build EXE (Windows)
+
+```powershell
+python -m pip install pyinstaller
+python -m PyInstaller --onefile --name opencode-provider-installer --add-data "index.html;." installer.py
+```
+
+Hasilnya di `dist\opencode-provider-installer.exe`. Jalankan dua kali klik atau:
+
+```powershell
+.\dist\opencode-provider-installer.exe
+```
 
 ## Catatan
 
