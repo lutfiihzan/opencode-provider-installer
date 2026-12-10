@@ -1,7 +1,8 @@
 # OpenCode Provider Installer
 
 UI web lokal untuk memasang provider OpenAI-compatible ke config OpenCode.
-Python murni, tanpa dependency eksternal (stdlib saja).
+Python murni; satu-satunya dependency eksternal bersifat opsional
+(`pystray` + `Pillow` untuk mode system tray).
 
 Tersedia sebagai **Windows EXE** (tanpa perlu Python) di halaman
 [Releases](https://github.com/lutfiihzan/opencode-provider-installer/releases).
@@ -30,6 +31,10 @@ Tersedia sebagai **Windows EXE** (tanpa perlu Python) di halaman
 - **Install**: menulis provider ke `opencode.json` (backup otomatis `.bak-<waktu>`,
   provider yang sudah ada di `disabled_providers` diaktifkan kembali), lalu menampilkan
   provider dan daftar model yang siap dipilih.
+- **Satu instance saja**: kalau sudah ada instance berjalan, instance baru langsung
+  membuka UI yang ada dan keluar (dijaga lewat lock file).
+- **System tray** (Windows): menu **Buka UI** / **Keluar**. Di EXE aktif otomatis.
+- **Jendela aplikasi** (`--app`): UI dibuka tanpa address bar, terasa seperti aplikasi desktop.
 
 ## Jalankan dari source
 
@@ -41,6 +46,8 @@ Opsi:
 
 ```bash
 python installer.py --config "C:\Users\...\opencode.json" --port 8765 --no-browser
+python installer.py --app     # jendela aplikasi (tanpa address bar)
+python installer.py --tray    # jalankan di system tray (butuh: pip install pystray pillow)
 ```
 
 Butuh Python 3.9+. Browser terbuka otomatis ke `http://127.0.0.1:8765/`.
@@ -49,6 +56,7 @@ Butuh Python 3.9+. Browser terbuka otomatis ke `http://127.0.0.1:8765/`.
 
 ```powershell
 python -m pip install pyinstaller
+python -m pip install pystray pillow   # opsional, agar system tray ikut terbundel
 python -m PyInstaller --onefile --name opencode-provider-installer --add-data "index.html;." installer.py
 ```
 

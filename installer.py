@@ -7,7 +7,9 @@ import os
 import re
 import shutil
 import sys
+import tempfile
 import threading
+import time
 import webbrowser
 from datetime import datetime
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -424,10 +426,124 @@ class Handler(BaseHTTPRequestHandler):
         pass
 
 
+LOCK_PATH = os.path.join(tempfile.gettempdir(), "opencode-provider-installer.lock")
+
+
+class InstanceLock:
+    """Kunci eksklusif antar-proses supaya hanya satu instance yang berjalan."""
+
+    def __init__(self):
+        self.fh = None
+
+    def acquire(self):
+        self.fh = open(LOCK_PATH, "a+")
+        try:
+            if os.name == "nt":
+                import msvcrt
+                # Lock di offset jauh, supaya isi file (port) tetap bisa dibaca proses lain.
+                self.fh.seek(1024)
+                msvcrt.locking(self.fh.fileno(), msvcrt.LK_NBLCK, 1)
+            else:
+                import fcntl
+                fcntl.flock(self.fh, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            return True
+        except OSError:
+            self.fh.close()
+            self.fh = None
+            return False
+
+    def wait_port(self, seconds=8.0):
+        """Baca port instance yang sedang berjalan (tunggu bila masih starting)."""
+        deadline = time.time() + seconds
+        while time.time() < deadline:
+            try:
+                with open(LOCK_PATH, encoding="utf-8") as fh:
+                    data = fh.read().strip()
+                if data:
+                    return int(data)
+            except (OSError, ValueError):
+                pass
+            time.sleep(0.2)
+        return None
+
+    def write_port(self, port):
+        if not self.fh:
+            return
+        self.fh.seek(0)
+        self.fh.truncate()
+        self.fh.write(str(port))
+        self.fh.flush()
+
+    def release(self):
+        if self.fh:
+            try:
+                self.fh.seek(0)
+                self.fh.truncate()
+                if os.name == "nt":
+                    import msvcrt
+                    self.fh.seek(1024)
+                    msvcrt.locking(self.fh.fileno(), msvcrt.LK_UNLCK, 1)
+            except OSError:
+                pass
+            self.fh.close()
+            self.fh = None
+
+
+def open_app_window(url):
+    """Buka UI di jendela app-mode Edge/Chrome (tanpa address bar). False bila gagal."""
+    if os.name != "nt":
+        return False
+    import subprocess
+
+    candidates = [
+        os.path.expandvars(r"%ProgramFiles(x86)%\Microsoft\Edge\Application\msedge.exe"),
+        os.path.expandvars(r"%ProgramFiles%\Microsoft\Edge\Application\msedge.exe"),
+        os.path.expandvars(r"%ProgramFiles%\Google\Chrome\Application\chrome.exe"),
+        os.path.expandvars(r"%ProgramFiles(x86)%\Google\Chrome\Application\chrome.exe"),
+    ]
+    for exe in candidates:
+        if os.path.isfile(exe):
+            subprocess.Popen([exe, "--app=" + url, "--window-size=1000,920"])
+            return True
+    return False
+
+
+def run_tray(url):
+    """Tampilkan ikon system tray. True bila tray berjalan sampai user memilih Keluar."""
+    try:
+        import pystray
+        from PIL import Image, ImageDraw
+    except ImportError:
+        print("System tray tidak tersedia (pystray/Pillow belum terpasang). Lanjut mode biasa.")
+        return False
+
+    size = 64
+    image = Image.new("RGBA", (size, size), (0, 0, 0, 0))
+    draw = ImageDraw.Draw(image)
+    draw.rounded_rectangle([2, 2, size - 3, size - 3], radius=14, fill=(18, 21, 28, 255), outline=(90, 100, 120, 255), width=2)
+    draw.rectangle([18, 12, 46, 52], outline=(232, 235, 242, 255), width=4)
+    draw.rectangle([24, 30, 40, 46], fill=(79, 140, 255, 255))
+
+    icon = pystray.Icon(
+        "opencode-provider-installer",
+        image,
+        "OpenCode Provider Installer",
+        menu=pystray.Menu(
+            pystray.MenuItem("Buka UI", lambda icon, item: webbrowser.open(url), default=True),
+            pystray.MenuItem("Keluar", lambda icon, item: icon.stop()),
+        ),
+    )
+    icon.run()
+    return True
+
+
 def main():
     parser = argparse.ArgumentParser(description="OpenCode custom provider installer (UI web lokal).")
     parser.add_argument("--port", type=int, default=8765, help="port awal (default 8765)")
     parser.add_argument("--no-browser", action="store_true", help="jangan buka browser otomatis")
+    parser.add_argument("--app", action="store_true", help="buka UI sebagai jendela aplikasi (tanpa address bar)")
+    parser.add_argument("--tray", action="store_true", help="jalankan di system tray (default aktif untuk exe Windows)")
+    parser.add_argument("--no-tray", action="store_true", help="matikan system tray")
     parser.add_argument("--config", default=None, help="path opencode.json tujuan (default: cari otomatis)")
     args = parser.parse_args()
 
@@ -435,6 +551,19 @@ def main():
     if not config_path:
         found = find_configs()
         config_path = found[0]["path"] if found else DEFAULT_CONFIG
+
+    lock = InstanceLock()
+    if not lock.acquire():
+        existing = lock.wait_port()
+        if existing:
+            url = "http://127.0.0.1:%d/" % existing
+            print("Instance sudah berjalan di %s - membuka UI yang ada." % url)
+            if not args.no_browser:
+                if not (args.app and open_app_window(url)):
+                    webbrowser.open(url)
+        else:
+            print("Instance lain sedang berjalan - tidak memulai server baru.")
+        return
 
     httpd = None
     for candidate in range(args.port, args.port + 20):
@@ -448,19 +577,48 @@ def main():
         print("Tidak ada port kosong di %d-%d." % (args.port, args.port + 19))
         sys.exit(1)
 
+    lock.write_port(port)
     httpd.default_config = config_path
     url = "http://127.0.0.1:%d/" % port
     print("OpenCode Provider Installer: %s" % url)
     print("Config tujuan: %s" % config_path)
+
+    use_tray = not args.no_tray and (
+        args.tray or (getattr(sys, "frozen", False) and os.name == "nt")
+    )
+    if use_tray:
+        try:
+            import pystray  # noqa: F401
+            import PIL  # noqa: F401
+        except ImportError:
+            print("System tray tidak tersedia (pystray/Pillow belum terpasang). Lanjut mode biasa.")
+            use_tray = False
+
+    if use_tray:
+        server_thread = threading.Thread(target=httpd.serve_forever, daemon=True)
+        server_thread.start()
+        print("Berjalan di system tray - buka ikonnya untuk 'Buka UI' atau 'Keluar'.")
+        try:
+            run_tray(url)
+        finally:
+            httpd.shutdown()
+            httpd.server_close()
+            lock.release()
+        return
+
     print("Tekan Ctrl+C untuk berhenti.")
     if not args.no_browser:
-        threading.Timer(0.4, lambda: webbrowser.open(url)).start()
+        if args.app and open_app_window(url):
+            pass  # sudah dibuka sebagai jendela aplikasi
+        else:
+            threading.Timer(0.4, lambda: webbrowser.open(url)).start()
     try:
         httpd.serve_forever()
     except KeyboardInterrupt:
         print("\nBerhenti.")
     finally:
         httpd.server_close()
+        lock.release()
 
 
 if __name__ == "__main__":
