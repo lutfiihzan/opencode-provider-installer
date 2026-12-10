@@ -49,6 +49,7 @@ Opsi:
 ```bash
 python installer.py --config "C:\Users\...\opencode.json" --port 8765 --no-browser
 python installer.py --app     # jendela aplikasi (tanpa address bar)
+python installer.py --native  # jendela desktop native via pywebview (pip install pywebview)
 python installer.py --tray    # jalankan di system tray (butuh: pip install pystray pillow)
 ```
 

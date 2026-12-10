@@ -544,6 +544,22 @@ def open_app_window(url):
     return False
 
 
+def run_native_window(url):
+    """Buka UI di jendela desktop native lewat pywebview (WebView2 di Windows)."""
+    try:
+        import webview
+    except ImportError:
+        return False
+    try:
+        webview.create_window("OpenCode Provider Installer", url, width=1000, height=900)
+        webview.start()
+        return True
+    except Exception as exc:
+        print("Jendela native gagal dibuka (%s) - memakai browser." % exc)
+        webbrowser.open(url)
+        return True
+
+
 def run_tray(url):
     """Tampilkan ikon system tray. True bila tray berjalan sampai user memilih Keluar."""
     try:
@@ -578,6 +594,7 @@ def main():
     parser.add_argument("--port", type=int, default=8765, help="port awal (default 8765)")
     parser.add_argument("--no-browser", action="store_true", help="jangan buka browser otomatis")
     parser.add_argument("--app", action="store_true", help="buka UI sebagai jendela aplikasi (tanpa address bar)")
+    parser.add_argument("--native", action="store_true", help="buka UI di jendela desktop native (butuh pywebview)")
     parser.add_argument("--tray", action="store_true", help="jalankan di system tray (default aktif untuk exe Windows)")
     parser.add_argument("--no-tray", action="store_true", help="matikan system tray")
     parser.add_argument("--config", default=None, help="path opencode.json tujuan (default: cari otomatis)")
@@ -594,7 +611,9 @@ def main():
         if existing:
             url = "http://127.0.0.1:%d/" % existing
             print("Instance sudah berjalan di %s - membuka UI yang ada." % url)
-            if not args.no_browser:
+            if args.native and run_native_window(url):
+                pass
+            elif not args.no_browser:
                 if not (args.app and open_app_window(url)):
                     webbrowser.open(url)
         else:
@@ -618,6 +637,25 @@ def main():
     url = "http://127.0.0.1:%d/" % port
     print("OpenCode Provider Installer: %s" % url)
     print("Config tujuan: %s" % config_path)
+
+    use_native = args.native
+    if use_native:
+        try:
+            import webview  # noqa: F401
+        except ImportError:
+            print("pywebview tidak tersedia (pip install pywebview). Lanjut mode biasa.")
+            use_native = False
+
+    if use_native:
+        server_thread = threading.Thread(target=httpd.serve_forever, daemon=True)
+        server_thread.start()
+        try:
+            run_native_window(url)
+        finally:
+            httpd.shutdown()
+            httpd.server_close()
+            lock.release()
+        return
 
     use_tray = not args.no_tray and (
         args.tray or (getattr(sys, "frozen", False) and os.name == "nt")
