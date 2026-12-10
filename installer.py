@@ -15,7 +15,10 @@ from urllib import error as urlerror
 from urllib import parse as urlparse
 from urllib import request as urlrequest
 
-HERE = os.path.dirname(os.path.abspath(__file__))
+if getattr(sys, "frozen", False) and hasattr(sys, "_MEIPASS"):
+    HERE = sys._MEIPASS  # folder sementara PyInstaller saat dijalankan sebagai .exe
+else:
+    HERE = os.path.dirname(os.path.abspath(__file__))
 HTML_PATH = os.path.join(HERE, "index.html")
 DEFAULT_CONFIG = os.path.join(os.path.expanduser("~"), ".config", "opencode", "opencode.json")
 
